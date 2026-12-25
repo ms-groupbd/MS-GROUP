@@ -113,6 +113,24 @@ function show(){
 }
 addEventListener('hashchange',show);show();
 </script>
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)},known=false;
+  try{known=!!localStorage.getItem('ms_member')}catch(e){}
+  var t=document.createElement('button');t.type='button';t.id='tg';t.className='line';$('f').appendChild(t);
+  window.mode=function(n){
+    $('f').dataset.signup=n?'1':'';
+    $('nm').hidden=!n;$('up').hidden=!n;$('in').hidden=n;$('rs').hidden=n;
+    $('nm').placeholder='আপনার নাম';
+    t.textContent=n?'আগেই অ্যাকাউন্ট আছে? লগইন করুন':'নতুন? সাইন আপ করুন';
+  };
+  t.onclick=function(){mode(!$('f').dataset.signup)};
+  document.querySelector('.hero a.soft').addEventListener('click',function(){mode(true)});
+  document.querySelector('.hero a.main').addEventListener('click',function(){mode(false)});
+  mode(!known);
+  if(!known&&!location.hash)location.hash='login';
+})();
+</script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,updateProfile,signOut,GoogleAuthProvider,signInWithPopup} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -134,11 +152,12 @@ async function run(job){
   try{say(await job()||'')}catch(e){say(errors[e.code]||'সমস্যা হয়েছে: '+e.code)}
 }
 function paint(u){
+  if(u)try{localStorage.setItem('ms_member','1')}catch(e){}
   $('f').hidden=!!u;$('me').hidden=!u;
   if(u){$('hi').textContent='স্বাগতম, '+(u.displayName||'সদস্য');$('mail').textContent=u.email}
 }
 onAuthStateChanged(auth,paint);
-$('f').onsubmit=e=>{e.preventDefault();run(async()=>{await signInWithEmailAndPassword(auth,$('em').value,$('pw').value);$('f').reset()})};
+$('f').onsubmit=e=>{e.preventDefault();if($('f').dataset.signup){$('up').click();return}run(async()=>{await signInWithEmailAndPassword(auth,$('em').value,$('pw').value);$('f').reset()})};
 $('up').onclick=()=>run(async()=>{
   const name=$('nm').value.trim();
   if(!name)return 'আপনার নাম লিখুন।';
