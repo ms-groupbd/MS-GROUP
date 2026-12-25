@@ -30,6 +30,16 @@ nav a[aria-current]{border-color:#c8102e}
 h1{border-left:6px solid #c8102e;padding-left:12px}
 .box{border-top:3px solid #087a3e}
 button{background:#087a3e;color:#fff}
+body:has(#home.on) header{display:none}
+.hero{text-align:center}
+.hero a{color:var(--brand)}
+.hero .door{min-height:96px;padding:10px}
+.logo{font:700 44px "Baloo Da 2",sans-serif;margin-top:16px}
+.logo span{color:#087a3e;border-bottom:6px solid #c8102e}
+.btn{display:block;width:100%;padding:12px;margin:8px 0;border-radius:12px;text-decoration:none;font-weight:600}
+.hero a.main{background:#0b4fb3;color:#fff}
+.hero a.soft{background:var(--card);border:1px solid #0b4fb3}
+button.line{background:var(--card);color:var(--ink);border:1px solid #8893a8}
 </style>
 </head>
 <body>
@@ -37,13 +47,26 @@ button{background:#087a3e;color:#fff}
 <nav><a href="#home">হোম</a><a href="#services">সেবাসমূহ</a><a href="#class">লাইভ ক্লাস</a><a href="#login">লগইন</a><a href="#contact">যোগাযোগ</a></nav></header>
 <main>
 <section id="home">
-<h1>এক প্রতিষ্ঠান, চারটি সেবা</h1>
-<p>কেনাকাটা, পড়াশোনা, ভ্রমণ ও অনুষ্ঠান আয়োজন, সবই MS GROUP-এর সাথে।</p>
-<div class="grid">
-<a class="door" style="background:#c8102e" href="#services">অনলাইন শপ</a>
-<a class="door" style="background:#0b4fb3" href="#services">এডুকেশন প্ল্যাটফর্ম</a>
-<a class="door" style="background:#087a3e" href="#services">ট্রাভেল এজেন্সি</a>
-<a class="door" style="background:#000;border:1px solid #666" href="#services">ইভেন্ট ম্যানেজমেন্ট</a>
+<div class="hero">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="220" height="220" role="img" aria-label="MS GROUP">
+<rect width="240" height="240" rx="36" fill="#fff"/>
+<circle cx="120" cy="100" r="74" fill="#000"/>
+<g fill="none" stroke-width="10">
+<path d="M120 18A82 82 0 0 1 202 100" stroke="#c8102e"/>
+<path d="M202 100A82 82 0 0 1 120 182" stroke="#0b4fb3"/>
+<path d="M120 182A82 82 0 0 1 38 100" stroke="#087a3e"/>
+<path d="M38 100A82 82 0 0 1 120 18" stroke="#000"/>
+</g>
+<text x="120" y="122" text-anchor="middle" font-family="Arial,sans-serif" font-weight="bold" font-size="64" fill="#fff">MS</text>
+<text x="120" y="222" text-anchor="middle" font-family="Arial,sans-serif" font-weight="bold" font-size="30" letter-spacing="6" fill="#000">GROUP</text>
+</svg>
+<p>এক প্রতিষ্ঠান, চারটি সেবা</p>
+<a class="btn soft" href="#login">নতুন এসেছেন? এখানে চাপুন</a>
+<p>অথবা</p>
+<a class="btn main" href="#login">ইমেইল দিয়ে প্রবেশ করুন</a>
+<button type="button" class="btn line gg">Google দিয়ে প্রবেশ করুন</button>
+<p><a href="#services">সেবাসমূহ</a> · <a href="#class">লাইভ ক্লাস</a> · <a href="#contact">যোগাযোগ</a></p>
+<p class="gm" role="status"></p>
 </div>
 </section>
 <section id="services">
@@ -60,11 +83,18 @@ button{background:#087a3e;color:#fff}
 <p><a href="https://meet.google.com/" target="_blank" rel="noopener" style="color:var(--brand)">Google Meet খুলুন</a></p>
 </section>
 <section id="login">
-<h1>লগইন / সাইন আপ</h1>
-<p>অ্যাকাউন্ট সুবিধা এখনও চালু হয়নি।</p>
-<input type="email" placeholder="ইমেইল" disabled>
-<input type="password" placeholder="পাসওয়ার্ড" disabled>
-<button disabled>লগইন</button>
+<h1>অ্যাকাউন্ট</h1>
+<form id="f">
+<input id="nm" type="text" placeholder="আপনার নাম (শুধু সাইন আপে)" autocomplete="name">
+<input id="em" type="email" placeholder="ইমেইল" autocomplete="email" required>
+<input id="pw" type="password" placeholder="পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)" autocomplete="current-password">
+<button id="in" type="submit">লগইন</button>
+<button id="up" type="button">নতুন অ্যাকাউন্ট খুলুন</button>
+<button id="rs" type="button">পাসওয়ার্ড ভুলে গেছি</button>
+<button type="button" class="line gg">Google দিয়ে প্রবেশ করুন</button>
+</form>
+<div id="me" class="box" hidden><h2 id="hi"></h2><p id="mail"></p><button id="out">লগআউট</button></div>
+<p id="msg" role="status"></p>
 </section>
 <section id="contact">
 <h1>যোগাযোগ</h1>
@@ -82,6 +112,53 @@ function show(){
   scrollTo(0,0);
 }
 addEventListener('hashchange',show);show();
+</script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,updateProfile,signOut,GoogleAuthProvider,signInWithPopup} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,setDoc,getDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const app=initializeApp({
+  apiKey:"AIzaSyDgHL0g2X3saaP89y3GZsNVGTiLZVYGTKw",
+  authDomain:"ms-group-a3443.firebaseapp.com",
+  projectId:"ms-group-a3443",
+  storageBucket:"ms-group-a3443.firebasestorage.app",
+  messagingSenderId:"757942176399",
+  appId:"1:757942176399:web:a8296e874a19fdae44fefa"
+});
+const auth=getAuth(app),db=getFirestore(app);
+const $=id=>document.getElementById(id);
+const say=t=>$('msg').textContent=t;
+const errors={'auth/invalid-credential':'ইমেইল বা পাসওয়ার্ড ভুল।','auth/email-already-in-use':'এই ইমেইলে আগেই অ্যাকাউন্ট আছে।','auth/weak-password':'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের দিন।','auth/invalid-email':'সঠিক ইমেইল দিন।','auth/missing-password':'পাসওয়ার্ড দিন।','auth/network-request-failed':'ইন্টারনেট সংযোগ দেখুন।'};
+async function run(job){
+  say('অপেক্ষা করুন...');
+  try{say(await job()||'')}catch(e){say(errors[e.code]||'সমস্যা হয়েছে: '+e.code)}
+}
+function paint(u){
+  $('f').hidden=!!u;$('me').hidden=!u;
+  if(u){$('hi').textContent='স্বাগতম, '+(u.displayName||'সদস্য');$('mail').textContent=u.email}
+}
+onAuthStateChanged(auth,paint);
+$('f').onsubmit=e=>{e.preventDefault();run(async()=>{await signInWithEmailAndPassword(auth,$('em').value,$('pw').value);$('f').reset()})};
+$('up').onclick=()=>run(async()=>{
+  const name=$('nm').value.trim();
+  if(!name)return 'আপনার নাম লিখুন।';
+  const {user}=await createUserWithEmailAndPassword(auth,$('em').value,$('pw').value);
+  await updateProfile(user,{displayName:name});
+  paint(user);$('f').reset();
+  await setDoc(doc(db,'users',user.uid),{name,email:user.email,createdAt:serverTimestamp()});
+  return 'অ্যাকাউন্ট তৈরি হয়েছে।';
+});
+$('rs').onclick=()=>run(async()=>{await sendPasswordResetEmail(auth,$('em').value);return 'এই ইমেইলে অ্যাকাউন্ট থাকলে রিসেট লিংক যাবে। Spam ফোল্ডারও দেখুন।'});
+document.querySelectorAll('.gg').forEach(b=>b.onclick=async()=>{
+  const note=t=>{say(t);document.querySelector('.gm').textContent=t};
+  try{
+    const {user}=await signInWithPopup(auth,new GoogleAuthProvider());
+    location.hash='login';note('');
+    const ref=doc(db,'users',user.uid);
+    if(!(await getDoc(ref)).exists())await setDoc(ref,{name:user.displayName||'',email:user.email,createdAt:serverTimestamp()});
+  }catch(e){note('Google লগইন হয়নি: '+e.code)}
+});
+$('out').onclick=()=>run(()=>signOut(auth));
 </script>
 </body>
 </html>
