@@ -67,6 +67,7 @@ button.line{background:var(--card);color:var(--ink);border:1px solid #8893a8}
 <button type="button" class="btn line gg">Google দিয়ে প্রবেশ করুন</button>
 <p><a href="#services">সেবাসমূহ</a> · <a href="#class">লাইভ ক্লাস</a> · <a href="#contact">যোগাযোগ</a></p>
 <p class="gm" role="status"></p>
+<div class="box nt" hidden></div>
 </div>
 </section>
 <section id="services">
@@ -78,9 +79,8 @@ button.line{background:var(--card);color:var(--ink);border:1px solid #8893a8}
 </section>
 <section id="class">
 <h1>লাইভ ক্লাস</h1>
-<div class="box">ক্লাসের সময়সূচি শীঘ্রই জানানো হবে।</div>
-<!-- ক্লাসের লিংক নিচের href-এ বসান -->
-<p><a href="https://meet.google.com/" target="_blank" rel="noopener" style="color:var(--brand)">Google Meet খুলুন</a></p>
+<div class="box" id="ct">ক্লাসের সময় ও লিংক দেখতে লগইন করুন।</div>
+<a class="btn" id="cl" target="_blank" rel="noopener" style="background:#087a3e;color:#fff;text-align:center" hidden>ক্লাসে যোগ দিন</a>
 </section>
 <section id="login">
 <h1>অ্যাকাউন্ট</h1>
@@ -95,6 +95,13 @@ button.line{background:var(--card);color:var(--ink);border:1px solid #8893a8}
 </form>
 <div id="me" class="box" hidden><h2 id="hi"></h2><p id="mail"></p><button id="out">লগআউট</button></div>
 <p id="msg" role="status"></p>
+<div class="box nt" hidden></div>
+<div id="adm" hidden>
+<h2>এডমিন প্যানেল</h2>
+<div class="box"><textarea id="an" rows="3" placeholder="নোটিশ লিখুন (খালি রাখলে নোটিশ মুছবে)"></textarea><button id="as">নোটিশ প্রকাশ করুন</button></div>
+<div class="box"><input id="at" type="text" placeholder="ক্লাসের বিষয় ও সময়"><input id="al" type="url" placeholder="https://meet.google.com/..."><button id="ac">ক্লাস সেভ করুন</button></div>
+<div class="box"><h2 id="mc">সদস্য তালিকা</h2><div id="ml"></div></div>
+</div>
 </section>
 <section id="contact">
 <h1>যোগাযোগ</h1>
@@ -134,7 +141,7 @@ addEventListener('hashchange',show);show();
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,updateProfile,signOut,GoogleAuthProvider,signInWithPopup} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,doc,setDoc,getDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,doc,setDoc,getDoc,getDocs,collection,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app=initializeApp({
   apiKey:"AIzaSyDgHL0g2X3saaP89y3GZsNVGTiLZVYGTKw",
   authDomain:"ms-group-a3443.firebaseapp.com",
@@ -156,7 +163,41 @@ function paint(u){
   $('f').hidden=!!u;$('me').hidden=!u;
   if(u){$('hi').textContent='স্বাগতম, '+(u.displayName||'সদস্য');$('mail').textContent=u.email}
 }
-onAuthStateChanged(auth,paint);
+const read=async(...p)=>(await getDoc(doc(db,...p))).data();
+async function load(u){
+  $('adm').hidden=true;$('ml').textContent='';$('an').value=$('at').value=$('al').value='';
+  $('cl').hidden=true;$('ct').textContent='ক্লাসের সময় ও লিংক দেখতে লগইন করুন।';
+  try{
+    const n=(await read('site','notice'))?.text||'';
+    document.querySelectorAll('.nt').forEach(e=>{e.hidden=!n;e.textContent='নোটিশ: '+n});
+    if(!u)return;
+    if(u.displayName){
+      try{const ref=doc(db,'users',u.uid);
+        if(!(await getDoc(ref)).exists())await setDoc(ref,{name:u.displayName,email:u.email,createdAt:serverTimestamp()});
+      }catch(e){console.warn(e.code)}
+    }
+    const c=await read('site','class');
+    if(auth.currentUser?.uid!==u.uid)return;
+    $('ct').textContent=c?.title||'এখনো কোনো ক্লাস দেওয়া হয়নি।';
+    if(c?.link?.startsWith('https://')){$('cl').href=c.link;$('cl').hidden=false}
+    let list;
+    try{list=await getDocs(collection(db,'users'))}catch(e){return}
+    if(auth.currentUser?.uid!==u.uid)return;
+    $('adm').hidden=false;
+    $('an').value=n;$('at').value=c?.title||'';$('al').value=c?.link||'';
+    $('mc').textContent='সদস্য তালিকা ('+list.size+')';
+    $('ml').textContent='';
+    list.forEach(d=>{const p=document.createElement('p');p.textContent=d.data().name+' : '+d.data().email;$('ml').appendChild(p)});
+  }catch(e){console.warn(e.code)}
+}
+$('as').onclick=()=>run(async()=>{await setDoc(doc(db,'site','notice'),{text:$('an').value.trim()});await load(auth.currentUser);return 'নোটিশ সেভ হয়েছে।'});
+$('ac').onclick=()=>run(async()=>{
+  const link=$('al').value.trim();
+  if(link&&!link.startsWith('https://'))return 'লিংক https:// দিয়ে শুরু হতে হবে।';
+  await setDoc(doc(db,'site','class'),{title:$('at').value.trim(),link});
+  await load(auth.currentUser);return 'ক্লাস সেভ হয়েছে।';
+});
+onAuthStateChanged(auth,u=>{paint(u);load(u)});
 $('f').onsubmit=e=>{e.preventDefault();if($('f').dataset.signup){$('up').click();return}run(async()=>{await signInWithEmailAndPassword(auth,$('em').value,$('pw').value);$('f').reset()})};
 $('up').onclick=()=>run(async()=>{
   const name=$('nm').value.trim();
@@ -173,8 +214,6 @@ document.querySelectorAll('.gg').forEach(b=>b.onclick=async()=>{
   try{
     const {user}=await signInWithPopup(auth,new GoogleAuthProvider());
     location.hash='login';note('');
-    const ref=doc(db,'users',user.uid);
-    if(!(await getDoc(ref)).exists())await setDoc(ref,{name:user.displayName||'',email:user.email,createdAt:serverTimestamp()});
   }catch(e){note('Google লগইন হয়নি: '+e.code)}
 });
 $('out').onclick=()=>run(()=>signOut(auth));
