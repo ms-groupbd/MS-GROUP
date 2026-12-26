@@ -125,7 +125,7 @@ select{width:100%;padding:12px;margin:6px 0;border-radius:8px;font:inherit;backg
 <h2>এডমিন প্যানেল</h2>
 <div class="box"><textarea id="an" rows="3" placeholder="নোটিশ লিখুন (খালি রাখলে নোটিশ মুছবে)"></textarea><button id="as">নোটিশ প্রকাশ করুন</button></div>
 <div class="box"><input id="at" type="text" placeholder="ক্লাসের বিষয় ও সময়"><input id="al" type="url" placeholder="https://meet.google.com/..."><button id="ac">ক্লাস সেভ করুন</button></div>
-<div class="box"><h2>পণ্য যোগ করুন</h2><input id="pn" type="text" placeholder="পণ্যের নাম"><input id="pp" type="number" min="1" placeholder="দাম (টাকা)"><button id="pa">পণ্য যোগ করুন</button></div>
+<div class="box"><h2>পণ্য যোগ করুন</h2><input id="pn" type="text" placeholder="পণ্যের নাম"><input id="pp" type="number" min="1" placeholder="দাম (টাকা)"><p>পণ্যের ছবি</p><input id="pf" type="file" accept="image/*"><button id="pa">পণ্য যোগ করুন</button></div>
 <div class="box"><h2>অর্ডার তালিকা</h2><div id="ol"></div></div>
 <div class="box"><h2>কোর্স যোগ করুন</h2><input id="kn" type="text" placeholder="কোর্সের নাম"><input id="kc" type="number" placeholder="মোট ক্লাস"><input id="kp" type="number" placeholder="ফি (টাকা, ফ্রি হলে 0)"><button id="ka">কোর্স যোগ করুন</button></div>
 <div class="box"><h2 id="mc">সদস্য তালিকা</h2><div id="ml"></div></div>
@@ -244,6 +244,7 @@ async function shop(){
     if(items.empty)el('p','এখনো কোনো পণ্য যোগ করা হয়নি।',$('pl'));
     items.forEach(d=>{
       const x=d.data(),box=el('div','',$('pl'));box.className='box';
+      if(x.img){const i=el('img','',box);i.src=x.img;i.alt=x.name;i.style.cssText='width:100%;max-height:320px;object-fit:contain;border-radius:8px'}
       el('h2',x.name,box);el('p','দাম: '+x.price+' টাকা',box);
       const b=el('button','অর্ডার দিন',box);
       b.onclick=async()=>{
@@ -265,11 +266,21 @@ async function shop(){
     orders?.forEach(d=>{const o=d.data();el('p',o.product+' ('+o.price+' টাকা) : '+o.phone+', '+o.address,$('ol'))});
   }catch(e){note('পণ্য লোড হয়নি: '+e.code)}
 }
+async function shrink(file){
+  const img=await createImageBitmap(file),k=Math.min(1,600/Math.max(img.width,img.height));
+  const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
+  return c.toDataURL('image/jpeg',0.75);
+}
 $('pa').onclick=()=>run(async()=>{
   const name=$('pn').value.trim(),price=Number($('pp').value);
   if(!name||!(price>0))return 'পণ্যের নাম ও দাম লিখুন।';
-  await addDoc(collection(db,'products'),{name,price});
-  $('pn').value=$('pp').value='';await shop();return 'পণ্য যোগ হয়েছে।';
+  const data={name,price},file=$('pf').files[0];
+  if(file){
+    try{data.img=await shrink(file)}catch(e){return 'ছবিটি পড়া যায়নি, JPG বা PNG ছবি দিন।'}
+  }
+  await addDoc(collection(db,'products'),data);
+  $('pn').value=$('pp').value=$('pf').value='';await shop();return 'পণ্য যোগ হয়েছে।';
 });
 async function courses(){
   const admin=!$('adm').hidden;
