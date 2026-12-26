@@ -60,6 +60,7 @@ header b{display:block;font-size:34px;padding-right:56px}
 #bell{position:absolute;top:18px;right:14px;width:46px;height:46px;border-radius:50%;background:#fff;text-align:center;line-height:46px;font-size:24px;text-decoration:none}
 body:has(#notice .nt:not([hidden])) #bell::after{content:"";position:absolute;top:2px;right:2px;width:12px;height:12px;border-radius:50%;background:#c8102e}
 #notice .nt:not([hidden])+.no{display:none}
+select{width:100%;padding:12px;margin:6px 0;border-radius:8px;font:inherit;background:var(--card);color:inherit}
 </style>
 </head>
 <body>
@@ -81,6 +82,8 @@ body:has(#notice .nt:not([hidden])) #bell::after{content:"";position:absolute;to
 <h1>Education Platform</h1>
 <p><a href="#class" style="color:var(--brand)">লাইভ ক্লাস দেখুন →</a></p>
 <div class="courses"></div>
+<h2>আমার ক্লাস</h2>
+<div id="lms"></div>
 </section>
 <section id="event">
 <h1>Event Management</h1>
@@ -313,6 +316,88 @@ document.querySelectorAll('.gg').forEach(b=>b.onclick=async()=>{
   }catch(e){note('Google লগইন হয়নি: '+e.code)}
 });
 $('out').onclick=()=>run(()=>signOut(auth));
+</script>
+<script type="module">
+import {getApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,setDoc,addDoc,updateDoc,deleteDoc,getDocs,collection,query,where,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const auth=getAuth(getApp()),db=getFirestore(getApp()),root=document.getElementById('lms');
+const ADMIN='trDl2ZuKXvai41M91Angmiyo1ZH3';
+function el(tag,parent,text='',props={}){const e=Object.assign(document.createElement(tag),props);e.textContent=text;parent.appendChild(e);return e}
+const fail=e=>alert('হয়নি: '+(e.code||e.message));
+let turn=0;
+async function draw(){
+  const my=++turn,u=auth.currentUser;
+  if(!u){root.textContent='ভর্তি ও ক্লাস দেখতে লগইন করুন।';return}
+  const admin=u.uid===ADMIN;
+  try{
+    const courses=(await getDocs(collection(db,'courses'))).docs;
+    const en=collection(db,'enrollments');
+    const rows=(await getDocs(admin?en:query(en,where('uid','==',u.uid)))).docs;
+    const view=document.createElement('div');
+    if(admin)for(const r of rows.filter(r=>!r.data().ok)){
+      const d=r.data(),b=el('div',view,'',{className:'box'});
+      el('p',b,'ভর্তি অনুরোধ: '+d.name+' ('+d.email+') : '+d.course);
+      el('button',b,'অনুমোদন দিন').onclick=()=>updateDoc(r.ref,{ok:true}).then(draw,fail);
+    }
+    if(!courses.length)el('p',view,'এখনো কোনো কোর্স নেই।');
+    for(const c of courses){
+      const box=el('div',view,'',{className:'box'}),name=c.data().name;
+      el('h2',box,name);
+      const mine=rows.find(r=>r.id===u.uid+'_'+c.id);
+      if(!admin&&!mine){
+        el('button',box,'ভর্তি হোন').onclick=()=>setDoc(doc(db,'enrollments',u.uid+'_'+c.id),{uid:u.uid,cid:c.id,course:name,name:u.displayName||'',email:u.email,ok:false,createdAt:serverTimestamp()}).then(draw,fail);
+        continue;
+      }
+      if(!admin&&!mine.data().ok){el('p',box,'অনুরোধ পাঠানো হয়েছে। ফি-র বিষয়ে চ্যাটে যোগাযোগ করুন।');continue}
+      const col=collection(db,'courses',c.id,'items');
+      const items=(await getDocs(col)).docs;
+      const quiz=[];
+      for(const it of items){
+        const x=it.data(),row=el('div',box);
+        if(x.type==='mcq'){
+          el('p',row,'প্রশ্ন: '+x.title);
+          const sel=el('select',row);
+          el('option',sel,'উত্তর বেছে নিন',{value:''});
+          x.options.forEach((o,n)=>el('option',sel,o,{value:n+1}));
+          quiz.push([sel,x.answer]);
+        }else el('a',el('p',row),({live:'🔴 লাইভ ক্লাস: ',video:'▶ রেকর্ড ক্লাস: ',sheet:'📄 লেকচার শিট: '}[x.type])+x.title,{href:x.url,target:'_blank',rel:'noopener',style:'color:var(--brand)'});
+        if(admin)el('button',row,'মুছুন: '+x.title).onclick=e=>{
+          if(e.target.dataset.sure)deleteDoc(it.ref).then(draw,fail);
+          else{e.target.dataset.sure=1;e.target.textContent='নিশ্চিত? আবার চাপুন'}
+        };
+      }
+      if(quiz.length){
+        const b=el('button',box,'পরীক্ষা জমা দিন'),out=el('p',box);
+        b.onclick=()=>out.textContent='আপনার নম্বর: '+quiz.filter(([q,a])=>+q.value===a).length+' / '+quiz.length;
+      }
+      if(admin){
+        const type=el('select',box);
+        [['live','লাইভ ক্লাস'],['video','রেকর্ড ক্লাস'],['sheet','লেকচার শিট'],['mcq','MCQ প্রশ্ন']].forEach(([v,t])=>el('option',type,t,{value:v}));
+        const title=el('input',box,'',{type:'text',placeholder:'শিরোনাম বা প্রশ্ন'});
+        const url=el('input',box,'',{type:'url',placeholder:'Meet, YouTube বা Drive লিংক'});
+        const opts=el('textarea',box,'',{rows:4,placeholder:'অপশন, প্রতি লাইনে একটি',hidden:true});
+        const ans=el('input',box,'',{type:'number',min:1,placeholder:'সঠিক অপশন নম্বর',hidden:true});
+        type.onchange=()=>{const m=type.value==='mcq';url.hidden=m;opts.hidden=ans.hidden=!m};
+        el('button',box,'যোগ করুন').onclick=()=>{
+          const t=title.value.trim(),data={type:type.value,title:t};
+          if(data.type==='mcq'){
+            data.options=opts.value.split('\n').map(o=>o.trim()).filter(Boolean);
+            data.answer=Number(ans.value);
+            if(!t||data.options.length<2||!data.options[data.answer-1])return alert('প্রশ্ন, অন্তত ২টি অপশন ও সঠিক নম্বর দিন।');
+          }else{
+            data.url=url.value.trim();
+            if(!t||!data.url.startsWith('https://'))return alert('শিরোনাম ও https:// লিংক দিন।');
+          }
+          addDoc(col,data).then(draw,fail);
+        };
+      }
+    }
+    if(my===turn){root.textContent='';root.append(...view.childNodes)}
+  }catch(e){root.textContent='লোড হয়নি: '+e.code}
+}
+onAuthStateChanged(auth,draw);
+addEventListener('hashchange',()=>{if(location.hash==='#courses')draw()});
 </script>
 </body>
 </html>
