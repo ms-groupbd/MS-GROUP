@@ -76,6 +76,7 @@ button{cursor:pointer}
 </header>
 <nav class="bar"><a href="#home">🏠<br>হোম</a><a href="#courses">🎓<br>কোর্স</a><a class="wa" href="#contact">চ্যাট</a><a href="#shop">🛍️<br>শপ</a><a href="#login">👤<br>প্রোফাইল</a></nav>
 <main>
+<button id="back" type="button" hidden>← পিছনে</button>
 <section id="home">
 <h1>আমাদের সেবাসমূহ</h1>
 <div class="grid">
@@ -441,12 +442,12 @@ addEventListener('hashchange',()=>{if(location.hash==='#courses')draw()});
 <script>
 new MutationObserver(function(){document.querySelectorAll('main button:not([data-red])').forEach(function(b){if(b.textContent.indexOf('মুছ')>-1){b.dataset.red=1;b.style.background='#c8102e'}})}).observe(document.querySelector('main'),{childList:true,subtree:true});
 </script>
+<style>#back{width:auto;padding:6px 16px;margin:0 0 10px}body.inpage nav.bar,body.inpage nav.bot{display:none!important}</style>
 <style id="gate">body.gate nav.bar,body.gate nav.bot,body.gate #bell{display:none!important}</style>
 <script type="module">
 import {getApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-const isApp=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
-if(isApp){
+{
   let signed=false;
   try{signed=!!localStorage.getItem('ms_member')}catch(e){}
   const guard=()=>{
@@ -461,6 +462,20 @@ if(isApp){
     if(u&&!was)location.hash='home';
   });
 }
+</script>
+<script>
+(function(){
+  var inner=['courses','shop','event','travel','class'],b=document.getElementById('back');
+  function f(){
+    var id=location.hash.slice(1)||'home';
+    document.body.classList.toggle('inpage',inner.indexOf(id)>-1);
+    b.hidden=id==='home'||id==='login'&&document.body.classList.contains('gate');
+  }
+  b.onclick=function(){location.hash=location.hash==='#class'?'courses':'home'};
+  addEventListener('hashchange',f);
+  new MutationObserver(f).observe(document.body,{attributes:true,attributeFilter:['class']});
+  f();
+})();
 </script>
 </body>
 </html>
