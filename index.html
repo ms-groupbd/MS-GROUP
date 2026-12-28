@@ -88,11 +88,16 @@ button{cursor:pointer}
 </section>
 <section id="courses">
 <h1>Education Platform</h1>
+<div id="cg" class="grid"></div>
+<div hidden>
+<h1>Education Platform</h1>
 <p><a href="#class" style="color:var(--brand)">লাইভ ক্লাস দেখুন →</a></p>
 <div class="courses"></div>
 <h2>আমার ক্লাস</h2>
 <div id="lms"></div>
+</div>
 </section>
+<section id="course"><h1 id="cn"></h1><p id="cm" role="status"></p><div id="cb"></div></section>
 <section id="event">
 <h1>Event Management</h1>
 <div class="box">বিয়ে, সেমিনার ও অন্যান্য অনুষ্ঠানের আয়োজন।</div>
@@ -465,17 +470,110 @@ import {getAuth,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.
 </script>
 <script>
 (function(){
-  var inner=['courses','shop','event','travel','class'],b=document.getElementById('back');
+  var inner=['course','courses','shop','event','travel','class'],b=document.getElementById('back');
   function f(){
     var id=location.hash.slice(1)||'home';
     document.body.classList.toggle('inpage',inner.indexOf(id)>-1);
     b.hidden=id==='home'||id==='login'&&document.body.classList.contains('gate');
   }
-  b.onclick=function(){location.hash=location.hash==='#class'?'courses':'home'};
+  b.onclick=function(){location.hash=/^#(class|course)$/.test(location.hash)?'courses':'home'};
   addEventListener('hashchange',f);
   new MutationObserver(f).observe(document.body,{attributes:true,attributeFilter:['class']});
   f();
 })();
+</script>
+<script type="module">
+import {getApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,getDoc,setDoc,addDoc,deleteDoc,getDocs,collection,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const auth=getAuth(getApp()),db=getFirestore(getApp()),$=i=>document.getElementById(i);
+const list=['ACS Academic HSC 27','ACS Academic HSC 28','ACS FRB HSC 27','ACS FRB HSC 26','BP Powerplay 27','BP Powerplay 26','BP Powerplay 25','Udvash FRC 27','Udvash FRC 26','English 0 to Pro'];
+let cid=0,turn=0;
+try{cid=+sessionStorage.getItem('cid')||0}catch(e){}
+const el=(t,x,p)=>{const e=document.createElement(t);e.textContent=x;p.appendChild(e);return e};
+const btn=(x,p,f)=>{const b=el('button',x,p);b.type='button';b.onclick=async()=>{try{await f(b)}catch(e){$('cm').textContent='হয়নি: '+(e.code||e.message)}};return b};
+const input=(h,p)=>{const i=el('input','',p);i.placeholder=h;return i};
+list.forEach((name,i)=>{const a=el('a',name,$('cg'));a.className='card';a.href='#course';a.style.background='linear-gradient(135deg,#0b4fb3,#06285c)';a.onclick=()=>{cid=i;try{sessionStorage.setItem('cid',i)}catch(e){}if(location.hash==='#course')draw()}});
+async function draw(){
+  const my=++turn,u=auth.currentUser,id='c'+cid,body=$('cb');
+  $('cn').textContent=list[cid];$('cm').textContent='';body.textContent='';
+  if(!u)return;
+  let admin=false,pay={},ok=false;
+  try{await getDocs(collection(db,'codes'));admin=true}catch(e){}
+  try{pay=(await getDoc(doc(db,'site','pay'))).data()||{}}catch(e){}
+  try{const en=(await getDoc(doc(db,'enrollments',u.uid+'_'+id))).data();ok=en?.ok===true&&(!en.code||localStorage.getItem('k_'+u.uid+id)===en.code)}catch(e){}
+  if(my!==turn)return;
+  const box=()=>{const d=el('div','',body);d.className='box';return d};
+  const fee=pay['fee_'+id];
+  if(ok||admin){
+    const items=await getDocs(collection(db,'courses',id,'items'));
+    if(my!==turn)return;
+    if(items.empty)el('p','ক্লাস ও শিট শীঘ্রই যোগ হবে।',body);
+    items.forEach(d=>{const x=d.data(),b=box();if(!String(x.link).startsWith('https://'))return b.remove();
+      const a=el('a',({live:'🔴 লাইভ ক্লাস: ',video:'▶ রেকর্ড ক্লাস: ',sheet:'📄 লেকচার শিট: '}[x.type]||'')+x.title,b);a.href=x.link;a.target='_blank';a.rel='noopener';a.style.color='var(--brand)';
+      if(admin)btn('মুছুন',b,async()=>{await deleteDoc(d.ref);draw()})});
+  }
+  if(!ok&&!admin){
+    const area=el('div','',body);
+    btn('কোর্সে ভর্তি হোন',body,()=>{
+      area.textContent='';el('h2','পেমেন্ট মেথড',area);
+      el('p',fee?'কোর্স ফি: '+fee+' টাকা':'কোর্স ফি জানতে চ্যাটে যোগাযোগ করুন।',area);
+      for(const [key,label,ussd,color] of [['bkash','বিকাশ','*247%23','#d12053'],['nagad','নগদ','*167%23','#e8590c']]){
+        btn(label+' দিয়ে পেমেন্ট',area,()=>{
+          area.textContent='';
+          if(!pay[key])return el('p',label+' পেমেন্ট এখনো চালু হয়নি।',area);
+          btn(label+' নম্বর কপি করুন',area,async b=>{await navigator.clipboard.writeText(pay[key]);b.textContent='নম্বর কপি হয়েছে ✓'}).style.background=color;
+          const a=el('a',label+' ডায়াল করুন (Send Money)',area);a.href='tel:'+ussd;a.className='btn';a.style.cssText='background:'+color+';color:#fff;text-align:center';
+          const from=input('যে নম্বর থেকে টাকা পাঠালেন',area),trx=input('Transaction ID',area);
+          btn('পেমেন্ট জমা দিন',area,async b=>{
+            if(!from.value.trim()||!trx.value.trim()){$('cm').textContent='নম্বর ও Transaction ID লিখুন।';return}
+            await addDoc(collection(db,'payments'),{uid:u.uid,email:u.email,cid:id,course:list[cid],method:label,from:from.value.trim(),trx:trx.value.trim(),at:serverTimestamp()});
+            b.disabled=true;$('cm').textContent='জমা হয়েছে। অনুমোদনের পর আপনার TrxID-ই হবে অ্যাক্সেস কোড।';
+            const w=el('a','WhatsApp-এ আমাদের জানান',area);w.className='btn';w.style.cssText='background:#087a3e;color:#fff;text-align:center';
+            w.href='https://wa.me/8801960201407?text='+encodeURIComponent('কোর্স: '+list[cid]+'\n'+label+' TrxID: '+trx.value.trim()+'\nইমেইল: '+u.email);
+          });
+        }).style.background=color;
+      }
+    });
+    btn('অ্যাক্সেস কোড ব্যবহার করুন',body,()=>{
+      area.textContent='';
+      const c=input('আপনার পেমেন্টের TrxID লিখুন',area);
+      btn('কোর্স চালু করুন',area,async()=>{
+        const code=c.value.trim().toUpperCase();
+        let en;try{en=(await getDoc(doc(db,'enrollments',u.uid+'_'+id))).data()}catch(e){}
+        if(!en?.ok){$('cm').textContent='আপনার ভর্তি এখনো অনুমোদন হয়নি।';return}
+        if(en.code!==code){$('cm').textContent='কোড মিলছে না।';return}
+        localStorage.setItem('k_'+u.uid+id,code);draw();
+      });
+    });
+    body.appendChild(area);
+  }
+  if(admin){
+    const f=box();el('h2','এডমিন: ক্লাস / শিট যোগ',f);
+    const t=el('select','',f);[['live','লাইভ ক্লাস'],['video','রেকর্ড ক্লাস'],['sheet','লেকচার শিট']].forEach(([v,l])=>el('option',l,t).value=v);
+    const title=input('শিরোনাম',f),link=input('https:// লিংক',f);
+    btn('যোগ করুন',f,async()=>{if(!title.value||!link.value.startsWith('https://')){$('cm').textContent='শিরোনাম ও https:// লিংক দিন।';return}await addDoc(collection(db,'courses',id,'items'),{type:t.value,title:title.value,link:link.value.trim()});draw()});
+    const p=box();el('h2','এডমিন: ফি ও নম্বর',p);
+    const fi=input('এই কোর্সের ফি',p),bk=input('বিকাশ নম্বর',p),ng=input('নগদ নম্বর',p);
+    fi.value=fee||'';bk.value=pay.bkash||'';ng.value=pay.nagad||'';
+    btn('সেভ করুন',p,async()=>{await setDoc(doc(db,'site','pay'),{bkash:bk.value.trim(),nagad:ng.value.trim(),['fee_'+id]:fi.value.trim()},{merge:true});draw()});
+    const k=box();el('h2','এডমিন: নতুন পেমেন্ট অনুরোধ',k);
+    const ps=await getDocs(collection(db,'payments'));
+    if(my!==turn)return;
+    if(ps.empty)el('p','নতুন কোনো অনুরোধ নেই।',k);
+    ps.forEach(d=>{const x=d.data();
+      el('p',x.course+' | '+x.email+' | '+x.method+' '+x.from+' | TrxID: '+x.trx,k);
+      btn('অনুমোদন দিন',k,async()=>{
+        const w=writeBatch(db);
+        w.set(doc(db,'enrollments',x.uid+'_'+x.cid),{uid:x.uid,cid:x.cid,course:x.course,email:x.email,ok:true,code:String(x.trx).toUpperCase()});
+        w.delete(d.ref);await w.commit();draw();
+      });
+      btn('বাতিল (মুছুন)',k,async()=>{await deleteDoc(d.ref);draw()});
+    });
+  }
+}
+addEventListener('hashchange',()=>location.hash==='#course'&&draw());
+onAuthStateChanged(auth,()=>location.hash==='#course'&&draw());
 </script>
 </body>
 </html>
