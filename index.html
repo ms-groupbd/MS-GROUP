@@ -406,7 +406,7 @@ async function draw(){
           el('option',sel,'উত্তর বেছে নিন',{value:''});
           x.options.forEach((o,n)=>el('option',sel,o,{value:n+1}));
           quiz.push([sel,x.answer]);
-        }else el('a',el('p',row),({live:'🔴 লাইভ ক্লাস: ',video:'▶ রেকর্ড ক্লাস: ',sheet:'📄 লেকচার শিট: '}[x.type])+x.title,{href:x.url,target:'_blank',rel:'noopener',style:'color:var(--brand)'});
+        }else el('a',el('p',row),({live:'🔴 লাইভ ক্লাস: ',video:'▶ রেকর্ড ক্লাস: ',slide:'🖼 ক্লাস স্লাইড: ',sheet:'📄 লেকচার শিট: '}[x.type])+x.title,{href:x.url,target:'_blank',rel:'noopener',style:'color:var(--brand)'});
         if(admin)el('button',row,'মুছুন: '+x.title).onclick=e=>{
           if(e.target.dataset.sure)deleteDoc(it.ref).then(draw,fail);
           else{e.target.dataset.sure=1;e.target.textContent='নিশ্চিত? আবার চাপুন'}
@@ -499,7 +499,7 @@ async function draw(){
   $('cn').textContent=list[cid];$('cm').textContent='';body.textContent='';
   if(!u)return;
   let admin=false,pay={},ok=false;
-  try{await getDocs(collection(db,'codes'));admin=true}catch(e){}
+  admin=u.uid==='trDl2ZuKXvai41M91Angmiyo1ZH3';
   try{pay=(await getDoc(doc(db,'site','pay'))).data()||{}}catch(e){}
   try{const en=(await getDoc(doc(db,'enrollments',u.uid+'_'+id))).data();ok=en?.ok===true&&(!en.code||localStorage.getItem('k_'+u.uid+id)===en.code)}catch(e){}
   if(my!==turn)return;
@@ -510,7 +510,7 @@ async function draw(){
     if(my!==turn)return;
     if(items.empty)el('p','ক্লাস ও শিট শীঘ্রই যোগ হবে।',body);
     items.forEach(d=>{const x=d.data(),b=box();if(!String(x.link).startsWith('https://'))return b.remove();
-      const a=el('a',({live:'🔴 লাইভ ক্লাস: ',video:'▶ রেকর্ড ক্লাস: ',sheet:'📄 লেকচার শিট: '}[x.type]||'')+x.title,b);a.href=x.link;a.target='_blank';a.rel='noopener';a.style.color='var(--brand)';
+      const a=el('a',({live:'🔴 লাইভ ক্লাস: ',video:'▶ রেকর্ড ক্লাস: ',slide:'🖼 ক্লাস স্লাইড: ',sheet:'📄 লেকচার শিট: '}[x.type]||'')+x.title,b);a.href=x.link;a.target='_blank';a.rel='noopener';a.style.color='var(--brand)';
       if(admin)btn('মুছুন',b,async()=>{await deleteDoc(d.ref);draw()})});
   }
   if(!ok&&!admin){
@@ -549,10 +549,16 @@ async function draw(){
     body.appendChild(area);
   }
   if(admin){
-    const f=box();el('h2','এডমিন: ক্লাস / শিট যোগ',f);
-    const t=el('select','',f);[['live','লাইভ ক্লাস'],['video','রেকর্ড ক্লাস'],['sheet','লেকচার শিট']].forEach(([v,l])=>el('option',l,t).value=v);
-    const title=input('শিরোনাম',f),link=input('https:// লিংক',f);
-    btn('যোগ করুন',f,async()=>{if(!title.value||!link.value.startsWith('https://')){$('cm').textContent='শিরোনাম ও https:// লিংক দিন।';return}await addDoc(collection(db,'courses',id,'items'),{type:t.value,title:title.value,link:link.value.trim()});draw()});
+    const f=box();el('h2','এডমিন: ক্লাস যোগ করুন',f);
+    const title=input('ক্লাসের নাম (যেমন: পদার্থ ক্লাস ১)',f);
+    const links=[['live','ক্লাসের লিংক (Meet/Zoom)'],['video','ক্লাসের ভিডিও লিংক (YouTube/Drive)'],['slide','ক্লাসের স্লাইড লিংক (Drive)'],['sheet','লেকচার শিট লিংক (Drive)']].map(([k,h])=>[k,input(h,f)]);
+    btn('ক্লাস যোগ করুন',f,async()=>{
+      const name=title.value.trim(),used=links.filter(([,e])=>e.value.trim());
+      if(!name||!used.length||used.some(([,e])=>!e.value.trim().startsWith('https://'))){$('cm').textContent='ক্লাসের নাম ও অন্তত একটি https:// লিংক দিন।';return}
+      const w=writeBatch(db);
+      used.forEach(([type,e])=>w.set(doc(collection(db,'courses',id,'items')),{type,title:name,link:e.value.trim()}));
+      await w.commit();draw();
+    });
     const p=box();el('h2','এডমিন: ফি ও নম্বর',p);
     const fi=input('এই কোর্সের ফি',p),bk=input('বিকাশ নম্বর',p),ng=input('নগদ নম্বর',p);
     fi.value=fee||'';bk.value=pay.bkash||'';ng.value=pay.nagad||'';
