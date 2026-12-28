@@ -84,6 +84,7 @@ button{cursor:pointer}
 <a class="card" href="#shop" style="background:linear-gradient(135deg,#c8102e,#6e0919)"><span>🛒</span>MS SHOPS<b>→</b></a>
 <a class="card" href="#event" style="background:linear-gradient(135deg,#087a3e,#043d1f)"><span>🎉</span>Event Management<b>→</b></a>
 <a class="card" href="#travel" style="background:linear-gradient(135deg,#333,#000)"><span>✈️</span>Travelling Agent<b>→</b></a>
+<a class="card" id="lc" href="#live" style="background:linear-gradient(135deg,#7a0b1c,#000)"><span>📡</span><span id="ld" style="font-size:16px">লাইভ ক্লাস</span><b>→</b></a>
 </div>
 </section>
 <section id="courses">
@@ -114,6 +115,10 @@ button{cursor:pointer}
 <input id="oa" type="text" placeholder="ডেলিভারি ঠিকানা" autocomplete="street-address">
 <p id="sm" role="status"></p>
 <div id="pl"></div>
+</section>
+<section id="live">
+<h1>লাইভ ক্লাস</h1>
+<div id="lv"></div>
 </section>
 <section id="class">
 <h1>লাইভ ক্লাস</h1>
@@ -445,7 +450,7 @@ onAuthStateChanged(auth,draw);
 addEventListener('hashchange',()=>{if(location.hash==='#courses')draw()});
 </script>
 <script>
-new MutationObserver(function(){document.querySelectorAll('main button:not([data-red])').forEach(function(b){if(b.textContent.indexOf('মুছ')>-1){b.dataset.red=1;b.style.background='#c8102e'}})}).observe(document.querySelector('main'),{childList:true,subtree:true});
+new MutationObserver(function(){document.querySelectorAll('main button:not([data-red])').forEach(function(b){if(b.textContent.indexOf('মুছ')>-1||b.textContent.indexOf('ডিলিট')>-1){b.dataset.red=1;b.style.background='#c8102e'}})}).observe(document.querySelector('main'),{childList:true,subtree:true});
 </script>
 <style>#back{width:auto;padding:6px 16px;margin:0 0 10px}body.inpage nav.bar,body.inpage nav.bot{display:none!important}</style>
 <style id="gate">body.gate nav.bar,body.gate nav.bot,body.gate #bell{display:none!important}</style>
@@ -470,7 +475,7 @@ import {getAuth,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.
 </script>
 <script>
 (function(){
-  var inner=['course','courses','shop','event','travel','class'],b=document.getElementById('back');
+  var inner=['live','course','courses','shop','event','travel','class'],b=document.getElementById('back');
   function f(){
     var id=location.hash.slice(1)||'home';
     document.body.classList.toggle('inpage',inner.indexOf(id)>-1);
@@ -554,9 +559,89 @@ document.addEventListener('click',e=>{
   if(e.target.id!=='back'||location.hash!=='#courses'||!batch)return;
   e.stopPropagation();plat?plat=null:batch=null;menu();
 },true);
+let sub=null,subCourse=null;
+const HSC=['বাংলা ১ম পত্র','বাংলা ২য় পত্র','ইংরেজি ১ম পত্র','ইংরেজি ২য় পত্র','আইসিটি','পদার্থ বিজ্ঞান ১ম পত্র','পদার্থ বিজ্ঞান ২য় পত্র','রসায়ন ১ম পত্র','রসায়ন ২য় পত্র','জীববিজ্ঞান ১ম পত্র','জীববিজ্ঞান ২য় পত্র','উচ্চতর গণিত ১ম পত্র','উচ্চতর গণিত ২য় পত্র'];
+const subjects=id=>cat.subjects?.[id]||(cat.courses.find(c=>c.id===id)?.batch.startsWith('ক্লাস')?['বাংলা','ইংরেজি','গণিত','বিজ্ঞান']:HSC);
+async function saveSubjects(id,list_){await save({...cat,subjects:{...cat.subjects,[id]:list_}});draw()}
+function showSubjects(body,id,open){
+  el('h2','বিষয়সমূহ',body);
+  subjects(id).forEach(n=>{
+    const row=el('div','',body);
+    btn('📘 '+n,row,()=>{if(!open){$('cm').textContent='বিষয়টি দেখতে আগে কোর্সে ভর্তি হোন।';$('cm').scrollIntoView();return}sub=n;draw();scrollTo(0,0)});
+    if(!boss())return;
+    row.style.cssText='display:grid;grid-template-columns:1fr auto auto;gap:6px';
+    btn('✏️',row,async()=>{
+      const v=prompt('বিষয়ের নতুন নাম',n)?.trim();if(!v||v===n)return;
+      if(subjects(id).includes(v))return alert('এই নাম আগে থেকেই আছে।');
+      const old=await getDocs(collection(db,'courses',id,'items')),w=writeBatch(db);
+      old.forEach(d=>{if(d.data().subject===n)w.set(d.ref,{...d.data(),subject:v})});await w.commit();
+      const tr=doc(db,'courses',id,'items','tree'),td=(await getDoc(tr)).data();
+      if(td?.by?.[n]){td.by[v]=td.by[n];delete td.by[n];await setDoc(tr,td)}
+      await saveSubjects(id,subjects(id).map(y=>y===n?v:y));
+    });
+    btn('✖',row,async()=>{if(confirm(n+' বিষয়টি মুছবেন?'))await saveSubjects(id,subjects(id).filter(y=>y!==n))});
+  });
+  if(!boss())return;
+  const box=el('div','',body);box.className='box';
+  const i=input('নতুন বিষয়ের নাম',box);
+  btn('বিষয় যোগ করুন',box,async()=>{const v=i.value.trim();if(v&&!subjects(id).includes(v))await saveSubjects(id,[...subjects(id),v])});
+}
+document.addEventListener('click',e=>{
+  if(e.target.id!=='back'||location.hash!=='#course'||!sub)return;
+  e.stopPropagation();if(path.length)path.pop();else sub=null;draw();
+},true);
+const FIELDS=[['video','আপলোডেড ভিডিও (Drive/YouTube লিংক)'],['youtube','ভিডিওর YouTube লিংক'],['slide','ক্লাস স্লাইড'],['practice','প্র্যাকটিস শিট'],['solution','সলিউশন শিট'],['other','অন্যান্য']];
+let path=[],pathFor='';
+const player=u=>{let m=u.match(/(?:youtu\.be\/|[?&]v=|\/live\/|\/shorts\/)([\w-]{11})/);if(m)return 'https://www.youtube.com/embed/'+m[1];m=u.match(/drive\.google\.com\/file\/d\/([\w-]+)/);return m?'https://drive.google.com/file/d/'+m[1]+'/preview':''};
+async function tree(id,body,admin,my){
+  if(pathFor!==id+sub){path=[];pathFor=id+sub}
+  const ref=doc(db,'courses',id,'items','tree');
+  const data=(await getDoc(ref)).data()||{by:{}};
+  if(my!==turn)return;
+  data.by=data.by||{};
+  const root={list:data.by[sub]=data.by[sub]||[]};
+  let node=root,trail=[];
+  for(const p of path){const n=node.list.find(x=>x.id===p);if(!n)break;node=n;trail.push(n.name)}
+  path.length=trail.length;
+  const level=path.length,word=['অধ্যায়','ক্লাস'][level];
+  const wrap=el('div','',body);
+  if(trail.length)el('h2',trail.join(' › '),wrap);
+  const save=async()=>{data.by[sub]=root.list;await setDoc(ref,data);draw()};
+  if(level<2){
+    if(!node.list.length)el('p','এখনো কোনো '+word+' যোগ করা হয়নি।',wrap);
+    node.list.forEach(x=>{
+      const row=el('div','',wrap);row.className='box';
+      btn(x.name,row,()=>{path.push(x.id);draw()});
+      if(!admin)return;
+      btn('এডিট',row,async()=>{const v=prompt('নতুন নাম',x.name)?.trim();if(v){x.name=v;await save()}});
+      btn('মুছুন',row,async()=>{if(confirm(x.name+' ও ভিতরের সবকিছু মুছবেন?')){node.list.splice(node.list.indexOf(x),1);await save()}});
+    });
+    if(!admin)return;
+    const add=el('div','',wrap);add.className='box';
+    const inp=input('নতুন '+word+'-এর নাম',add);
+    btn(word+' যোগ করুন',add,async()=>{const v=inp.value.trim();if(!v)return;const n={id:'n'+Date.now(),name:v};if(level<1)n.list=[];node.list.push(n);await save()});
+    return;
+  }
+  FIELDS.forEach(([k,label])=>{
+    const link=node[k]||'';
+    if(!link&&!admin)return;
+    const box=el('div','',wrap);box.className='box';el('h2',label,box);
+    if(link.startsWith('https://')){
+      const src=(k==='video'||k==='youtube')&&player(link);
+      if(src){const f=el('iframe','',box);f.src=src;f.allowFullscreen=true;f.style.cssText='width:100%;aspect-ratio:16/9;border:0'}
+      const a=el('a','খুলুন',box);a.href=link;a.target='_blank';a.rel='noopener';a.style.color='var(--brand)';
+    }
+    if(!admin)return;
+    const inp=input('https:// লিংক',box);inp.value=link;
+    btn('সেভ করুন',box,async()=>{const v=inp.value.trim();if(!v.startsWith('https://')){$('cm').textContent='https:// দিয়ে শুরু লিংক দিন।';return}node[k]=v;await save()});
+    if(k==='video'){const a=el('a','⬆ ভিডিও বেছে YouTube-এ আপলোড করুন',box);a.href='https://www.youtube.com/upload';a.target='_blank';a.rel='noopener';a.style.color='var(--brand)'}
+    if(link)btn('ডিলিট করুন',box,async()=>{if(confirm(label+' ডিলিট করবেন?')){delete node[k];await save()}});
+  });
+}
 async function draw(){
   const my=++turn,u=auth.currentUser,id=cid,body=$('cb');
-  $('cn').textContent=names[cid];$('cm').textContent='';body.textContent='';
+  if(subCourse!==cid){sub=null;subCourse=cid}
+  $('cn').textContent=names[cid]+(sub?' › '+sub:'');$('cm').textContent='';body.textContent='';
   if(!u)return;
   let admin=false,pay={},ok=false;
   admin=u.uid==='trDl2ZuKXvai41M91Angmiyo1ZH3';
@@ -565,11 +650,13 @@ async function draw(){
   if(my!==turn)return;
   const box=()=>{const d=el('div','',body);d.className='box';return d};
   const fee=pay['fee_'+id];
-  if(ok||admin){
+  if(!sub)showSubjects(body,id,ok||admin);
+  if((ok||admin)&&sub){
     const items=await getDocs(collection(db,'courses',id,'items'));
     if(my!==turn)return;
-    if(items.empty)el('p','ক্লাস ও শিট শীঘ্রই যোগ হবে।',body);
-    items.forEach(d=>{const x=d.data(),b=box();if(!String(x.link).startsWith('https://'))return b.remove();
+    await tree(id,body,admin,my);
+    if(my!==turn)return;
+    items.forEach(d=>{const x=d.data();if(x.subject!==sub&&!(sub===subjects(id)[0]&&!subjects(id).includes(x.subject)))return;const b=box();if(!String(x.link).startsWith('https://'))return b.remove();
       const a=el('a',({live:'🔴 লাইভ ক্লাস: ',video:'▶ রেকর্ড ক্লাস: ',slide:'🖼 ক্লাস স্লাইড: ',sheet:'📄 লেকচার শিট: '}[x.type]||'')+x.title,b);a.href=x.link;a.target='_blank';a.rel='noopener';a.style.color='var(--brand)';
       if(admin)btn('মুছুন',b,async()=>{await deleteDoc(d.ref);draw()})});
   }
@@ -614,17 +701,7 @@ async function draw(){
     body.appendChild(area);
   }
   if(admin){
-    const f=box();el('h2','এডমিন: ক্লাস যোগ করুন',f);
-    const title=input('ক্লাসের নাম (যেমন: পদার্থ ক্লাস ১)',f);
-    const links=[['live','ক্লাসের লিংক (Meet/Zoom)'],['video','ক্লাসের ভিডিও লিংক (YouTube/Drive)'],['slide','ক্লাসের স্লাইড লিংক (Drive)'],['sheet','লেকচার শিট লিংক (Drive)']].map(([k,h])=>[k,input(h,f)]);
-    btn('ক্লাস যোগ করুন',f,async()=>{
-      const name=title.value.trim(),used=links.filter(([,e])=>e.value.trim());
-      if(!name||!used.length||used.some(([,e])=>!e.value.trim().startsWith('https://'))){$('cm').textContent='ক্লাসের নাম ও অন্তত একটি https:// লিংক দিন।';return}
-      const w=writeBatch(db);
-      used.forEach(([type,e])=>w.set(doc(collection(db,'courses',id,'items')),{type,title:name,link:e.value.trim()}));
-      await w.commit();draw();
-    });
-    const p=box();el('h2','এডমিন: ফি ও নম্বর',p);
+    if(sub){const p=box();el('h2','এডমিন: ফি ও নম্বর',p);
     const fi=input('এই কোর্সের ফি',p),bk=input('বিকাশ নম্বর',p),ng=input('নগদ নম্বর',p);
     fi.value=fee||'';bk.value=pay.bkash||'';ng.value=pay.nagad||'';
     btn('সেভ করুন',p,async()=>{await setDoc(doc(db,'site','pay'),{bkash:bk.value.trim(),nagad:ng.value.trim(),['fee_'+id]:fi.value.trim()},{merge:true});draw()});
@@ -642,6 +719,7 @@ async function draw(){
       btn('বাতিল (মুছুন)',k,async()=>{await deleteDoc(d.ref);draw()});
     });
   }
+  }
 }
 addEventListener('hashchange',()=>location.hash==='#course'&&draw());
 onAuthStateChanged(auth,loadCat);
@@ -653,6 +731,58 @@ if(matchMedia('(display-mode: standalone)').matches){
   w.href='intent://ms-groupbd.github.io/MS-GROUP/#Intent;scheme=https;package=com.android.chrome;end';
   document.getElementById('home').appendChild(w);
 }
+</script>
+<script type="module">
+import {getApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,getDoc,setDoc,addDoc,deleteDoc,getDocs,collection,query,where,orderBy,limit,onSnapshot,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const auth=getAuth(getApp()),db=getFirestore(getApp()),root=document.getElementById('lv'),dot=document.getElementById('ld');
+const el=(t,p,x='')=>{const e=document.createElement(t);e.textContent=x;p.appendChild(e);return e};
+let stops=[],on=new Set(),run=0;
+const light=()=>dot.textContent=on.size?'🔴 লাইভ চলছে':'লাইভ ক্লাস';
+onAuthStateChanged(auth,async u=>{
+  const my=++run;stops.forEach(f=>f());stops=[];on=new Set();root.textContent='';light();
+  if(!u)return;
+  const admin=u.uid==='trDl2ZuKXvai41M91Angmiyo1ZH3',mine=[];
+  try{
+    if(admin){
+      const cat=(await getDoc(doc(db,'site','catalog'))).data();
+      (cat?.courses||['ACS Academic HSC 27','ACS Academic HSC 28','ACS FRB HSC 27','ACS FRB HSC 26','BP Powerplay 27','BP Powerplay 26','BP Powerplay 25','Udvash FRC 27','Udvash FRC 26','English 0 to Pro'].map((name,i)=>({id:'c'+i,name}))).forEach(c=>mine.push([c.id,c.name]));
+    }else (await getDocs(query(collection(db,'enrollments'),where('uid','==',u.uid)))).forEach(d=>{const x=d.data();if(x.ok)mine.push([x.cid,x.course])});
+  }catch(e){el('p',root,'লোড হয়নি: '+e.code);return}
+  if(my!==run)return;
+  if(!mine.length){el('p',root,'আপনি এখনো কোনো কোর্সে ভর্তি হননি।');return}
+  if(admin){
+    const f=el('div',root);f.className='box';el('h2',f,'লাইভ শুরু করুন');
+    const sel=el('select',f);sel.style.cssText='width:100%;padding:12px;font:inherit';mine.forEach(([id,n])=>el('option',sel,n).value=id);
+    const t=el('input',f);t.placeholder='ক্লাসের বিষয়';
+    const l=el('input',f);l.placeholder='Meet / Zoom / YouTube Live লিংক';
+    el('button',f,'🔴 লাইভ শুরু').onclick=async()=>{
+      if(!l.value.trim().startsWith('https://'))return alert('https:// লিংক দিন।');
+      try{await setDoc(doc(db,'courses',sel.value,'items','live'),{type:'live',title:t.value.trim()||'লাইভ ক্লাস',link:l.value.trim()})}catch(e){alert('হয়নি: '+e.code)}
+    };
+  }
+  const none=el('p',root,'এখন কোনো লাইভ ক্লাস চলছে না।');
+  mine.forEach(([id,name])=>{
+    const box=el('div',root);box.className='box';box.hidden=true;
+    let sub=null;
+    stops.push(onSnapshot(doc(db,'courses',id,'items','live'),s=>{
+      const x=s.data();sub?.();sub=null;box.textContent='';box.hidden=!x;
+      x?on.add(id):on.delete(id);none.hidden=on.size>0;light();
+      if(!x)return;
+      el('h2',box,'🔴 '+name);el('p',box,x.title);
+      if(String(x.link).startsWith('https://')){const a=el('a',box,'ক্লাসে যোগ দিন');a.className='btn';a.href=x.link;a.target='_blank';a.rel='noopener';a.style.cssText='background:#c8102e;color:#fff;text-align:center'}
+      el('h2',box,'প্রশ্ন করুন');
+      const q=el('input',box);q.placeholder='আপনার প্রশ্ন লিখুন';q.maxLength=500;
+      const send=el('button',box,'প্রশ্ন পাঠান'),list=el('div',box);
+      const col=collection(db,'courses',id,'questions');
+      send.onclick=async()=>{const text=q.value.trim();if(!text)return;try{await addDoc(col,{uid:u.uid,name:u.displayName||'শিক্ষার্থী',text,at:serverTimestamp()});q.value=''}catch(e){alert('পাঠানো যায়নি: '+e.code)}};
+      sub=onSnapshot(query(col,orderBy('at','desc'),limit(30)),qs=>{list.textContent='';qs.forEach(d=>{const m=d.data(),p=el('p',list,m.name+': '+m.text);if(admin){const b=el('button',p,'মুছুন');b.onclick=()=>deleteDoc(d.ref)}})},e=>list.textContent='প্রশ্ন লোড হয়নি: '+e.code);
+      if(admin)el('button',box,'লাইভ শেষ করুন').onclick=()=>deleteDoc(s.ref).catch(e=>alert(e.code));
+    },e=>console.warn(e.code)));
+    stops.push(()=>sub?.());
+  });
+});
 </script>
 </body>
 </html>
