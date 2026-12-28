@@ -488,15 +488,75 @@ import {getAuth,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.
 import {getFirestore,doc,getDoc,setDoc,addDoc,deleteDoc,getDocs,collection,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const auth=getAuth(getApp()),db=getFirestore(getApp()),$=i=>document.getElementById(i);
 const list=['ACS Academic HSC 27','ACS Academic HSC 28','ACS FRB HSC 27','ACS FRB HSC 26','BP Powerplay 27','BP Powerplay 26','BP Powerplay 25','Udvash FRC 27','Udvash FRC 26','English 0 to Pro'];
-let cid=0,turn=0;
-try{cid=+sessionStorage.getItem('cid')||0}catch(e){}
+let cid='c0',turn=0;
+try{const v=sessionStorage.getItem('cid');if(v)cid=/^\d+$/.test(v)?'c'+v:v}catch(e){}
 const el=(t,x,p)=>{const e=document.createElement(t);e.textContent=x;p.appendChild(e);return e};
 const btn=(x,p,f)=>{const b=el('button',x,p);b.type='button';b.onclick=async()=>{try{await f(b)}catch(e){$('cm').textContent='হয়নি: '+(e.code||e.message)}};return b};
 const input=(h,p)=>{const i=el('input','',p);i.placeholder=h;return i};
-list.forEach((name,i)=>{const a=el('a',name,$('cg'));a.className='card';a.href='#course';a.style.background='linear-gradient(135deg,#0b4fb3,#06285c)';a.onclick=()=>{cid=i;try{sessionStorage.setItem('cid',i)}catch(e){}if(location.hash==='#course')draw()}});
+const O='অন্যান্য';
+let cat={batches:['HSC 27','HSC 28','ক্লাস ১-৫','ক্লাস ৬-১০',O],platforms:['ACS','BP','UDVASH','FT','10 MS',O],
+courses:list.map((n,i)=>({id:'c'+i,name:n,batch:/27$/.test(n)?'HSC 27':/28$/.test(n)?'HSC 28':O,platform:n.startsWith('ACS')?'ACS':n.startsWith('BP')?'BP':n.startsWith('Udvash')?'UDVASH':O}))};
+let batch=null,plat=null;
+const names={},fill=()=>cat.courses.forEach(c=>names[c.id]=c.name);fill();
+const boss=()=>auth.currentUser?.uid==='trDl2ZuKXvai41M91Angmiyo1ZH3';
+async function save(next){
+  try{await setDoc(doc(db,'site','catalog'),next);cat=next;fill();menu()}catch(e){alert('সেভ হয়নি: '+e.code)}
+}
+function menu(){
+  const g=$('cg');g.textContent='';g.style.display='block';
+  const level=plat?2:batch?1:0,key=['batches','platforms','courses'][level],word=['ব্যাচ','প্ল্যাটফর্ম','কোর্স'][level];
+  el('h2',level===0?'ব্যাচ বাছুন':level===1?batch+' › প্ল্যাটফর্ম':batch+' › '+plat,g);
+  const grid=el('div','',g);grid.className='grid';
+  let items=level===2?cat.courses.filter(c=>c.batch===batch&&c.platform===plat):cat[key];
+  if(!boss()&&level<2)items=items.filter(x=>x!==O||cat.courses.some(c=>level===0?c.batch===O:c.batch===batch&&c.platform===O));
+  if(!items.length)el('p','এখনো কোনো কোর্স নেই।',g);
+  items.forEach((x,i)=>{
+    const wrap=el('div','',grid),name=level===2?x.name:x;
+    const a=el('a',name,wrap);a.className='card';a.href=level===2?'#course':'#courses';
+    a.style.background='linear-gradient(135deg,'+['#0b4fb3,#06285c','#087a3e,#043d1f','#c8102e,#6e0919','#333,#000'][i%4]+')';
+    a.onclick=e=>{
+      if(level===2){cid=x.id;try{sessionStorage.setItem('cid',cid)}catch(_){}if(location.hash==='#course')draw();return}
+      e.preventDefault();level?plat=x:batch=x;menu();scrollTo(0,0);
+    };
+    if(!boss())return;
+    btn('এডিট',wrap,async()=>{
+      const v=prompt('নতুন নাম',name)?.trim();if(!v||v===name)return;
+      const n=structuredClone(cat);
+      if(level===2)n.courses.find(c=>c.id===x.id).name=v;
+      else{if(n[key].includes(v))return alert('এই নাম আগে থেকেই আছে।');
+        n[key]=n[key].map(y=>y===x?v:y);const f=level?'platform':'batch';n.courses.forEach(c=>{if(c[f]===x)c[f]=v})}
+      await save(n);
+    });
+    btn('মুছুন',wrap,async()=>{
+      const n=structuredClone(cat);
+      if(level===2)n.courses=n.courses.filter(c=>c.id!==x.id);
+      else{if(n.courses.some(c=>c[level?'platform':'batch']===x))return alert('আগে ভিতরের কোর্সগুলো মুছুন।');n[key]=n[key].filter(y=>y!==x)}
+      if(confirm(name+' মুছবেন?'))await save(n);
+    });
+  });
+  if(!boss())return;
+  const box=el('div','',g);box.className='box';
+  const inp=input('নতুন '+word+'-এর নাম',box);
+  btn(word+' যোগ করুন',box,async()=>{
+    const v=inp.value.trim();if(!v)return;
+    const n=structuredClone(cat);
+    if(level===2)n.courses.push({id:'k'+Date.now(),name:v,batch,platform:plat});
+    else{if(n[key].includes(v))return alert('এই নাম আগে থেকেই আছে।');n[key].push(v)}
+    await save(n);
+  });
+}
+async function loadCat(){
+  batch=plat=null;
+  if(auth.currentUser)try{const d=(await getDoc(doc(db,'site','catalog'))).data();if(d){cat=d;fill()}}catch(e){console.warn(e.code)}
+  menu();if(location.hash==='#course')draw();
+}
+document.addEventListener('click',e=>{
+  if(e.target.id!=='back'||location.hash!=='#courses'||!batch)return;
+  e.stopPropagation();plat?plat=null:batch=null;menu();
+},true);
 async function draw(){
-  const my=++turn,u=auth.currentUser,id='c'+cid,body=$('cb');
-  $('cn').textContent=list[cid];$('cm').textContent='';body.textContent='';
+  const my=++turn,u=auth.currentUser,id=cid,body=$('cb');
+  $('cn').textContent=names[cid];$('cm').textContent='';body.textContent='';
   if(!u)return;
   let admin=false,pay={},ok=false;
   admin=u.uid==='trDl2ZuKXvai41M91Angmiyo1ZH3';
@@ -524,7 +584,7 @@ async function draw(){
           if(!pay[key])return el('p',label+' পেমেন্ট এখনো চালু হয়নি।',area);
           const card=el('div','',area);card.style.cssText='border:2px solid '+color+';border-radius:14px;overflow:hidden;margin:8px 0;text-align:center';
           el('div','MS GROUP • '+label+' Send Money',card).style.cssText='background:'+color+';color:#fff;padding:12px;font-weight:600';
-          el('p',list[cid],card);
+          el('p',names[cid],card);
           el('p',fee?'৳'+fee:'ফি চ্যাটে জেনে নিন',card).style.cssText='font-size:32px;font-weight:600;color:'+color+';margin:0';
           el('p','১. নম্বর কপি করুন  ২. Send Money করুন  ৩. নিচে TrxID দিন',card).style.padding='0 10px';
           btn(label+' নম্বর কপি করুন',area,async b=>{await navigator.clipboard.writeText(pay[key]);b.textContent='নম্বর কপি হয়েছে ✓'}).style.background=color;
@@ -532,10 +592,10 @@ async function draw(){
           const from=input('যে নম্বর থেকে টাকা পাঠালেন',area),trx=input('Transaction ID',area);
           btn('পেমেন্ট জমা দিন',area,async b=>{
             if(!from.value.trim()||!trx.value.trim()){$('cm').textContent='নম্বর ও Transaction ID লিখুন।';return}
-            await addDoc(collection(db,'payments'),{uid:u.uid,email:u.email,cid:id,course:list[cid],method:label,from:from.value.trim(),trx:trx.value.trim(),at:serverTimestamp()});
+            await addDoc(collection(db,'payments'),{uid:u.uid,email:u.email,cid:id,course:names[cid],method:label,from:from.value.trim(),trx:trx.value.trim(),at:serverTimestamp()});
             b.disabled=true;$('cm').textContent='জমা হয়েছে। অনুমোদনের পর আপনার TrxID-ই হবে অ্যাক্সেস কোড।';
             const w=el('a','WhatsApp-এ আমাদের জানান',area);w.className='btn';w.style.cssText='background:#087a3e;color:#fff;text-align:center';
-            w.href='https://wa.me/8801960201407?text='+encodeURIComponent('কোর্স: '+list[cid]+'\n'+label+' TrxID: '+trx.value.trim()+'\nইমেইল: '+u.email);
+            w.href='https://wa.me/8801960201407?text='+encodeURIComponent('কোর্স: '+names[cid]+'\n'+label+' TrxID: '+trx.value.trim()+'\nইমেইল: '+u.email);
           });
         }).style.background=color;
       }
@@ -584,7 +644,7 @@ async function draw(){
   }
 }
 addEventListener('hashchange',()=>location.hash==='#course'&&draw());
-onAuthStateChanged(auth,()=>location.hash==='#course'&&draw());
+onAuthStateChanged(auth,loadCat);
 </script>
 <script>
 if(matchMedia('(display-mode: standalone)').matches){
