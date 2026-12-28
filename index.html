@@ -522,6 +522,11 @@ async function draw(){
         btn(label+' দিয়ে পেমেন্ট',area,()=>{
           area.textContent='';
           if(!pay[key])return el('p',label+' পেমেন্ট এখনো চালু হয়নি।',area);
+          const card=el('div','',area);card.style.cssText='border:2px solid '+color+';border-radius:14px;overflow:hidden;margin:8px 0;text-align:center';
+          el('div','MS GROUP • '+label+' Send Money',card).style.cssText='background:'+color+';color:#fff;padding:12px;font-weight:600';
+          el('p',list[cid],card);
+          el('p',fee?'৳'+fee:'ফি চ্যাটে জেনে নিন',card).style.cssText='font-size:32px;font-weight:600;color:'+color+';margin:0';
+          el('p','১. নম্বর কপি করুন  ২. Send Money করুন  ৩. নিচে TrxID দিন',card).style.padding='0 10px';
           btn(label+' নম্বর কপি করুন',area,async b=>{await navigator.clipboard.writeText(pay[key]);b.textContent='নম্বর কপি হয়েছে ✓'}).style.background=color;
           const a=el('a',label+' ডায়াল করুন (Send Money)',area);a.href='tel:'+ussd;a.className='btn';a.style.cssText='background:'+color+';color:#fff;text-align:center';
           const from=input('যে নম্বর থেকে টাকা পাঠালেন',area),trx=input('Transaction ID',area);
@@ -580,6 +585,14 @@ async function draw(){
 }
 addEventListener('hashchange',()=>location.hash==='#course'&&draw());
 onAuthStateChanged(auth,()=>location.hash==='#course'&&draw());
+</script>
+<script>
+if(matchMedia('(display-mode: standalone)').matches){
+  var w=document.createElement('a');w.className='btn';w.textContent='🌐 ব্রাউজারে ওয়েবসাইট খুলুন';
+  w.style.cssText='background:#0b4fb3;color:#fff;text-align:center';
+  w.href='intent://ms-groupbd.github.io/MS-GROUP/#Intent;scheme=https;package=com.android.chrome;end';
+  document.getElementById('home').appendChild(w);
+}
 </script>
 </body>
 </html>
