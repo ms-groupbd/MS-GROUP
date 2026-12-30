@@ -91,6 +91,7 @@ button{cursor:pointer}
 </div>
 <div class="grid" style="margin-top:10px">
 <a class="card" id="lc" href="#live" style="background:linear-gradient(135deg,#7a0b1c,#000)"><span>📡</span><span id="ld" style="font-size:16px">লাইভ ক্লাস</span><b>→</b></a>
+<a class="card" href="#ai" style="background:linear-gradient(135deg,#0b4fb3,#087a3e)"><span>🤖</span><span style="font-size:16px">MS AI সাপোর্ট</span><b>→</b></a>
 </div>
 </section>
 <section id="courses">
@@ -129,6 +130,12 @@ button{cursor:pointer}
 <section id="page">
 <h1 id="pgt"></h1>
 <div id="pgb"></div>
+</section>
+<section id="ai">
+<h1>MS AI</h1>
+<div id="al2"></div>
+<div class="row"><input id="aq" placeholder="আপনার প্রশ্ন লিখুন" maxlength="500"><button id="as2" type="button" style="width:auto">পাঠান</button></div>
+<div id="aa"></div>
 </section>
 <section id="live">
 <h1>লাইভ ক্লাস</h1>
@@ -195,7 +202,7 @@ addEventListener('hashchange',show);show();
   var t=document.createElement('button');t.type='button';t.id='tg';t.className='line';$('f').appendChild(t);
   window.mode=function(n){
     $('f').dataset.signup=n?'1':'';
-    $('nm').hidden=!n;$('up').hidden=!n;$('in').hidden=n;$('rs').hidden=n;
+    $('nm').hidden=!n;$('up').hidden=!n;$('in').hidden=n;$('rs').hidden=false;
     $('nm').placeholder='আপনার নাম';
     t.textContent=n?'আগেই অ্যাকাউন্ট আছে? লগইন করুন':'নতুন? সাইন আপ করুন';
   };
@@ -371,7 +378,7 @@ $('up').onclick=()=>run(async()=>{
   await setDoc(doc(db,'users',user.uid),{name,email:user.email,createdAt:serverTimestamp()});
   return 'অ্যাকাউন্ট তৈরি হয়েছে।';
 });
-$('rs').onclick=()=>run(async()=>{await sendPasswordResetEmail(auth,$('em').value);return 'এই ইমেইলে অ্যাকাউন্ট থাকলে রিসেট লিংক যাবে। Spam ফোল্ডারও দেখুন।'});
+$('rs').onclick=()=>run(async()=>{if(!$('em').value.trim())return 'ইমেইলের ঘরে আপনার ইমেইল লিখে আবার চাপুন।';await sendPasswordResetEmail(auth,$('em').value);return 'এই ইমেইলে অ্যাকাউন্ট থাকলে রিসেট লিংক যাবে। Spam ফোল্ডারও দেখুন।'});
 document.querySelectorAll('.gg').forEach(b=>b.onclick=async()=>{
   const note=say;
   try{
@@ -489,7 +496,7 @@ import {getAuth,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.
 </script>
 <script>
 (function(){
-  var inner=['page','live','course','courses','shop','event','travel','class'],b=document.getElementById('back');
+  var inner=['ai','page','live','course','courses','shop','event','travel','class'],b=document.getElementById('back');
   function f(){
     var id=location.hash.slice(1)||'home';
     document.body.classList.toggle('inpage',inner.indexOf(id)>-1);
@@ -1005,6 +1012,50 @@ function page(){
 onAuthStateChanged(auth,async u=>{
   if(u)try{const d=(await getDoc(doc(db,'site','home'))).data();if(d?.cards)cards=d.cards}catch(e){console.warn(e.code)}
   draw();if(location.hash==='#page'&&!cur)location.hash='home';
+});
+</script>
+<script type="module">
+import {getApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,getDoc,setDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const auth=getAuth(getApp()),db=getFirestore(getApp()),$=i=>document.getElementById(i);
+const el=(t,p,x='')=>{const e=document.createElement(t);e.textContent=x;p.appendChild(e);return e};
+let cfg={key:'',info:''},chat=null;
+const FAQ=[
+[/ভর্তি|কোর্স|course/i,'Education Platform থেকে ব্যাচ, প্ল্যাটফর্ম ও কোর্স বাছুন। "কোর্সে ভর্তি হোন" চেপে পেমেন্ট করে TrxID জমা দিন। অনুমোদনের পর ঐ TrxID-ই অ্যাক্সেস কোড।'],
+[/অর্ডার|শপ|পণ্য|কিন|ডেলিভারি/i,'MS SHOPS-এ পণ্য কার্টে রেখে চেকআউট করুন। জেলা, উপজেলা ও ঠিকানা দিলে ডেলিভারি চার্জ দেখাবে।'],
+[/পাসওয়ার্ড|password|লগইন/i,'লগইন ফর্মে ইমেইল লিখে "পাসওয়ার্ড ভুলে গেছি" চাপুন। ইমেইলের Spam ফোল্ডারও দেখুন।'],
+[/লাইভ|ক্লাস/i,'হোম পেজের "লাইভ ক্লাস" কার্ডে ঢুকুন। লাল বাতি জ্বললে ক্লাস চলছে।'],
+[/ফোন|যোগাযোগ|নম্বর|contact/i,'ফোন: +8801960201407, ইমেইল: msgroupbd47@gmail.com']];
+const say=(t,me)=>{const d=el('p',$('al2'),(me?'আপনি: ':'MS AI: ')+t);d.className='box';d.style.whiteSpace='pre-line';d.scrollIntoView({block:'nearest'});return d};
+say('আসসালামু আলাইকুম! আমি MS AI। কীভাবে সাহায্য করতে পারি?');
+async function smart(){
+  if(chat)return chat;
+  const v='https://www.gstatic.com/firebasejs/13.0.0/';
+  const [A,C,G]=await Promise.all([import(v+'firebase-app.js'),import(v+'firebase-app-check.js'),import(v+'firebase-ai.js')]);
+  const app=A.initializeApp(getApp().options,'ai');
+  C.initializeAppCheck(app,{provider:new C.ReCaptchaEnterpriseProvider(cfg.key),isTokenAutoRefreshEnabled:true});
+  const model=G.getGenerativeModel(G.getAI(app,{backend:new G.GoogleAIBackend()}),{model:'gemini-4-hydrogen',systemInstruction:'তুমি MS AI, MS GROUP BD-র গ্রাহক সহায়ক (অনলাইন শিক্ষা, MS SHOPS, ইভেন্ট ও ট্রাভেল)। ব্যবহারকারীর ভাষায় ছোট ও ভদ্র উত্তর দাও। নিচের তথ্যে নেই এমন দাম, ফি, তারিখ বা প্রতিশ্রুতি বানিয়ে বলবে না; তখন +8801960201407 নম্বরে যোগাযোগ করতে বলবে। পাসওয়ার্ড বা পিন কখনো চাইবে না।\n'+FAQ.map(x=>x[1]).join('\n')+'\n'+cfg.info});
+  return chat=model.startChat();
+}
+async function ask(){
+  const q=$('aq').value.trim();if(!q)return;
+  $('aq').value='';$('as2').disabled=true;say(q,true);const w=say('লিখছি...');
+  let a='';
+  if(cfg.key)try{a=(await (await smart()).sendMessage(q)).response.text()}catch(e){console.warn(e)}
+  if(!a)a=FAQ.find(x=>x[0].test(q))?.[1]||'দুঃখিত, এটির উত্তর আমার জানা নেই। চ্যাট বাটন থেকে WhatsApp-এ আমাদের জানান।';
+  w.textContent='MS AI: '+a;$('as2').disabled=false;
+}
+$('as2').onclick=ask;$('aq').onkeydown=e=>{if(e.key==='Enter')ask()};
+onAuthStateChanged(auth,async u=>{
+  $('aa').textContent='';if(!u)return;
+  try{cfg=(await getDoc(doc(db,'site','ai'))).data()||cfg}catch(e){console.warn(e.code)}
+  if(u.uid!=='trDl2ZuKXvai41M91Angmiyo1ZH3')return;
+  const b=el('div',$('aa'));b.className='box';el('h2',b,'এডমিন: MS AI সেটিং');
+  const info=el('textarea',b,cfg.info);info.rows=6;info.placeholder='AI কে যা জানাতে চান: কোর্স ফি, ডেলিভারির সময়, নিয়ম ইত্যাদি';
+  const key=el('input',b);key.placeholder='reCAPTCHA site key';key.value=cfg.key;
+  const ok=el('button',b,'সেভ করুন');ok.type='button';
+  ok.onclick=async()=>{try{cfg={key:key.value.trim(),info:info.value.trim()};await setDoc(doc(db,'site','ai'),cfg);chat=null;alert('সেভ হয়েছে')}catch(e){alert('হয়নি: '+e.code)}};
 });
 </script>
 </body>
